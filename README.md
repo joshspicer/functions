@@ -8,6 +8,11 @@ My collection of various [Azure Functions](https://learn.microsoft.com/en-us/azu
 | ------------- | ------------- |
 | [`index`](src/functions/index.ts) | Root function that is terminal-friendly. |
 | [`heartbox`](src/functions/heartbox.ts) | A new implementation for my [heartbox](https://joshspicer.com/heartbox) IoT project |
+| [`spotify-now-playing`](src/functions/spotifyNowPlaying.ts) | Spotify playback status API at `/api/spotify`. |
+
+The Spotify function requires `RefreshToken` and `ClientIdSecret` app settings and an
+`AzureWebJobsStorage` storage account containing the `database` table. It stores its
+cached Spotify access token in the `primary` / `auth` entity in that table.
 
 ## Build and Deploy
 
