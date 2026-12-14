@@ -2,7 +2,8 @@
 // https://joshspicer.com
 
 import { app, HttpRequest, HttpResponseInit, InvocationContext } from "@azure/functions";
-import { fetchSpotifyData, isBrowserUserAgent, generateTerminalOutput, SpotifyResponse } from "../lib/indexHelpers";
+import { authTableInput, authTableOutput, fetchNowPlaying } from "../lib/spotifyService";
+import { isBrowserUserAgent, generateTerminalOutput, SpotifyResponse } from "../lib/indexHelpers";
 
 export async function index(request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> {
     context.log(`Index function processed request for url "${request.url}"`);
@@ -22,7 +23,7 @@ export async function index(request: HttpRequest, context: InvocationContext): P
 
     let spotifyData: SpotifyResponse | null = null;
     try {
-        spotifyData = await fetchSpotifyData();
+        spotifyData = await fetchNowPlaying(context);
     } catch (error) {
         context.log(`Error fetching Spotify data: ${error}`);
     }
@@ -40,5 +41,7 @@ app.http('index', {
     methods: ['GET'],
     authLevel: 'anonymous', // public
     route: '/',
+    extraInputs: [authTableInput],
+    extraOutputs: [authTableOutput],
     handler: index
 });

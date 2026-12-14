@@ -10,19 +10,6 @@ export interface SpotifyResponse {
     songName: string;
 }
 
-export async function fetchSpotifyData(): Promise<SpotifyResponse | null> {
-    try {
-        const response = await fetch('https://spicerdevglobal.azurewebsites.net/api/spotify');
-        if (!response.ok) {
-            throw new Error(`Failed to fetch: ${response.status}`);
-        }
-        return await response.json() as SpotifyResponse;
-    } catch (error) {
-        console.error('Error fetching Spotify data:', error);
-        return null;
-    }
-}
-
 export function isBrowserUserAgent(userAgent: string): boolean {
     // Check for common browser identifiers
     const browserIdentifiers = [
