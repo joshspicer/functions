@@ -1,5 +1,5 @@
 import { app } from '@azure/functions';
 
 app.setup({
-    enableHttpStream: false,
+    enableHttpStream: true,
 });
