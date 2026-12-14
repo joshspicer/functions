@@ -142,9 +142,14 @@ export async function spotifyNowPlaying(
             ? cachedAuth.Token
             : await refreshAccessToken(context);
 
+        const body = JSON.stringify(await getNowPlaying(accessToken));
         return {
             status: 200,
-            jsonBody: await getNowPlaying(accessToken),
+            headers: {
+                "Content-Type": "application/json",
+                "Content-Length": Buffer.byteLength(body).toString(),
+            },
+            body,
         };
     } catch (error) {
         context.error("Spotify now-playing request failed", error);
