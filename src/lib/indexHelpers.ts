@@ -12,7 +12,7 @@ export interface SpotifyResponse {
 
 export async function fetchSpotifyData(): Promise<SpotifyResponse | null> {
     try {
-        const response = await fetch('https://api.joshspicer.com/api/spotify');
+        const response = await fetch('https://spicerdevglobal.azurewebsites.net/api/spotify');
         if (!response.ok) {
             throw new Error(`Failed to fetch: ${response.status}`);
         }
