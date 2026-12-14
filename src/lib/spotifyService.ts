@@ -25,19 +25,25 @@ interface RecentlyPlayedResponse {
     items: { track: SpotifyTrack }[];
 }
 
-export const authTableInput = input.table({
-    tableName: "database",
-    connection: "AzureWebJobsStorage",
-    partitionKey: "primary",
-    rowKey: "auth",
-});
+export function createSpotifyBindings() {
+    return {
+        authTableInput: input.table({
+            tableName: "database",
+            connection: "AzureWebJobsStorage",
+            partitionKey: "primary",
+            rowKey: "auth",
+        }),
+        authTableOutput: output.table({
+            tableName: "database",
+            connection: "AzureWebJobsStorage",
+        }),
+    };
+}
 
-export const authTableOutput = output.table({
-    tableName: "database",
-    connection: "AzureWebJobsStorage",
-});
-
-async function refreshAccessToken(context: InvocationContext): Promise<string> {
+async function refreshAccessToken(
+    context: InvocationContext,
+    authTableOutput: ReturnType<typeof output.table>,
+): Promise<string> {
     const refreshToken = process.env.RefreshToken;
     const clientIdSecret = process.env.ClientIdSecret;
     if (!refreshToken || !clientIdSecret) {
@@ -125,12 +131,16 @@ async function getNowPlaying(accessToken: string): Promise<SpotifyResponse> {
     return { artistName, isPlaying, response, songName };
 }
 
-export async function fetchNowPlaying(context: InvocationContext): Promise<SpotifyResponse> {
+export async function fetchNowPlaying(
+    context: InvocationContext,
+    authTableInput: ReturnType<typeof input.table>,
+    authTableOutput: ReturnType<typeof output.table>,
+): Promise<SpotifyResponse> {
     const cachedAuth = context.extraInputs.get(authTableInput) as AuthEntity | undefined;
     const expiry = cachedAuth?.Expiry ? new Date(cachedAuth.Expiry) : undefined;
     const accessToken = cachedAuth?.Token && expiry && expiry > new Date()
         ? cachedAuth.Token
-        : await refreshAccessToken(context);
+        : await refreshAccessToken(context, authTableOutput);
 
     return getNowPlaying(accessToken);
 }
