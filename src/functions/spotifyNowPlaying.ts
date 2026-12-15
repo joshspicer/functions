@@ -2,8 +2,8 @@ import { app, HttpRequest, HttpResponseInit, InvocationContext } from "@azure/fu
 import { fetchNowPlaying } from "../lib/spotifyService";
 import { jsonResponse } from "../lib/httpResponse";
 
-// Public data, fetched cross-origin by joshspicer.com's "now listening" widget.
-const corsHeaders = { "Access-Control-Allow-Origin": "*" };
+// Only joshspicer.com's "now listening" widget may read this cross-origin.
+const corsHeaders = { "Access-Control-Allow-Origin": "https://joshspicer.com" };
 
 export async function spotifyNowPlaying(
     _request: HttpRequest,
