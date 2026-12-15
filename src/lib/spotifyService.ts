@@ -33,6 +33,8 @@ const AUTH_PARTITION_KEY = "primary";
 const AUTH_ROW_KEY = "auth";
 // Refresh a little before Spotify's token actually expires.
 const EXPIRY_SAFETY_MARGIN_MS = 5 * 60 * 1000;
+// The table is only a cache: never let a slow storage/identity call hold up a request.
+const TABLE_TIMEOUT_MS = 3000;
 
 interface CachedToken {
     token: string;
@@ -55,11 +57,13 @@ function getTableClient(): TableClient {
         });
         return tableClient;
     }
-    // Identity-based connection (AzureWebJobsStorage__accountName / __tableServiceUri).
+    // Identity-based connection (AzureWebJobsStorage__accountName or __*ServiceUri).
+    const accountName = process.env.AzureWebJobsStorage__accountName
+        ?? [process.env.AzureWebJobsStorage__blobServiceUri, process.env.AzureWebJobsStorage__queueServiceUri]
+            .map((uri) => uri && /^https:\/\/([a-z0-9]+)\./i.exec(uri)?.[1])
+            .find(Boolean);
     const tableServiceUri = process.env.AzureWebJobsStorage__tableServiceUri
-        ?? (process.env.AzureWebJobsStorage__accountName
-            ? `https://${process.env.AzureWebJobsStorage__accountName}.table.core.windows.net`
-            : undefined);
+        ?? (accountName ? `https://${accountName}.table.core.windows.net` : undefined);
     if (!tableServiceUri) {
         throw new Error("AzureWebJobsStorage is not configured");
     }
@@ -87,7 +91,9 @@ function isValid(cached: CachedToken | undefined): cached is CachedToken {
 
 async function readCachedToken(context: InvocationContext): Promise<CachedToken | undefined> {
     try {
-        const entity = await getTableClient().getEntity<AuthEntity>(AUTH_PARTITION_KEY, AUTH_ROW_KEY);
+        const entity = await getTableClient().getEntity<AuthEntity>(AUTH_PARTITION_KEY, AUTH_ROW_KEY, {
+            abortSignal: AbortSignal.timeout(TABLE_TIMEOUT_MS),
+        });
         const expiry = parseExpiry(entity.Expiry);
         return entity.Token && expiry ? { token: entity.Token, expiry } : undefined;
     } catch (error) {
@@ -101,16 +107,23 @@ async function readCachedToken(context: InvocationContext): Promise<CachedToken 
 async function writeCachedToken(context: InvocationContext, cached: CachedToken): Promise<void> {
     try {
         const client = getTableClient();
-        await client.createTable();
-        await client.upsertEntity(
-            {
-                partitionKey: AUTH_PARTITION_KEY,
-                rowKey: AUTH_ROW_KEY,
-                Token: cached.token,
-                Expiry: cached.expiry,
-            },
-            "Replace",
-        );
+        const abortSignal = AbortSignal.timeout(TABLE_TIMEOUT_MS);
+        const entity = {
+            partitionKey: AUTH_PARTITION_KEY,
+            rowKey: AUTH_ROW_KEY,
+            Token: cached.token,
+            Expiry: cached.expiry,
+        };
+        try {
+            await client.upsertEntity(entity, "Replace", { abortSignal });
+        } catch (error) {
+            // Only create the table when it is actually missing, so table-scoped roles are enough.
+            if ((error as { statusCode?: number })?.statusCode !== 404) {
+                throw error;
+            }
+            await client.createTable({ abortSignal });
+            await client.upsertEntity(entity, "Replace", { abortSignal });
+        }
     } catch (error) {
         // Caching is an optimisation: never fail the request because of it.
         context.warn("Unable to persist refreshed Spotify token", error);
