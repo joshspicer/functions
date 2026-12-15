@@ -3,6 +3,7 @@
 
 import { app, HttpRequest, HttpResponseInit, InvocationContext } from "@azure/functions";
 import { fetchNowPlaying } from "../lib/spotifyService";
+import { fixedLengthResponse } from "../lib/httpResponse";
 import { isBrowserUserAgent, generateTerminalOutput, SpotifyResponse } from "../lib/indexHelpers";
 
 export async function index(request: HttpRequest, context: InvocationContext): Promise<HttpResponseInit> {
@@ -28,13 +29,7 @@ export async function index(request: HttpRequest, context: InvocationContext): P
         context.log(`Error fetching Spotify data: ${error}`);
     }
     const terminalOutput = generateTerminalOutput(spotifyData);
-    return {
-        status: 200,
-        headers: {
-            "Content-Type": "text/plain"
-        },
-        body: terminalOutput
-    };
+    return fixedLengthResponse(200, terminalOutput, "text/plain; charset=utf-8");
 }
 
 app.http('index', {

@@ -1,21 +1,19 @@
 import { app, HttpRequest, HttpResponseInit, InvocationContext } from "@azure/functions";
 import { fetchNowPlaying } from "../lib/spotifyService";
+import { jsonResponse } from "../lib/httpResponse";
+
+// Public data, fetched cross-origin by joshspicer.com's "now listening" widget.
+const corsHeaders = { "Access-Control-Allow-Origin": "*" };
 
 export async function spotifyNowPlaying(
     _request: HttpRequest,
     context: InvocationContext,
 ): Promise<HttpResponseInit> {
     try {
-        return {
-            status: 200,
-            jsonBody: await fetchNowPlaying(context),
-        };
+        return jsonResponse(200, await fetchNowPlaying(context), corsHeaders);
     } catch (error) {
         context.error("Spotify now-playing request failed", error);
-        return {
-            status: 502,
-            jsonBody: { message: "Unable to fetch Spotify playback data" },
-        };
+        return jsonResponse(502, { message: "Unable to fetch Spotify playback data" }, corsHeaders);
     }
 }
 
